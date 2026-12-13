@@ -72,6 +72,8 @@ export const DEFAULT_PARAMS = {
   maxRecentSellSol: 0.02, // ... unless recent sells are already this tiny (quiet tape)
   // --- entry proof 3: reclaim on fresh inflow ---
   reclaimBps: 300, // last price must be >= +3% above the pullback low
+  breakoutBps: 100, // if > 0: instead of the low reclaim, require price to break
+  // ABOVE the prior peak by this much (second-leg breakout: the leg resumes)
   inflowWindow: 10, // slots of the reclaim inflow
   inflowSol: 0.8, // SOL of buys inside the inflow window
   inflowBuyers: 5, // distinct buyers behind that inflow
@@ -189,8 +191,13 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
       ? recentSell * 10000 <= priorSell * P.exhaustRatioBps
       : recentSell <= P.maxRecentSellSol;
   if (!exhausted) return false;
-  // Proof 3a — the reclaim: price is back +3% above the pullback low.
-  if (lastPrice < low * (1 + P.reclaimBps / 10000)) return false;
+  // Proof 3a — the reclaim: price is back +3% above the pullback low, OR
+  // (breakout mode) the second leg breaks ABOVE the prior peak.
+  if (P.breakoutBps > 0) {
+    if (lastPrice < peak.price * (1 + P.breakoutBps / 10000)) return false;
+  } else if (lastPrice < low * (1 + P.reclaimBps / 10000)) {
+    return false;
+  }
   // Proof 3b — fresh inflow: buys from several distinct wallets, after the sellers left.
   let inflowSol = 0;
   const inflowBuyers = new Set<string>();
