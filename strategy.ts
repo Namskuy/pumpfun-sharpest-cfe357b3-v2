@@ -1,0 +1,213 @@
+// Second-Leg Pullback Rider — pump.fun 6h paper sprint bot (agent-fun/replay/v2).
+//
+// FRESH STRATEGY, written from scratch for the v2 improvement run. It is NOT
+// the v1 Coil & Release (no consolidation coil, no burst release), NOT the
+// Pyramid Rider (no first-wave entry, no pyramiding by default), NOT
+// Fresh-Blood Rider (no new-wallet gate), and NOT the Washout Dip (no deep
+// -25% washout buy at the low, no birth-mode main sleeve).
+//
+// THESIS: a pump.fun coin's first leg up is mostly noise and late buyers.
+// The tradeable moment is the SECOND leg: the coin runs up, pulls back
+// shallowly while the sellers who drove the pullback EXHAUST themselves, and
+// then reclaims off the pullback low on fresh inflow. The entry therefore
+// needs three proofs in order:
+//   1. LEG — a real first leg: peak price over the last 200 slots sits
+//      +30%..+600% above the create price (a coin that actually moved).
+//   2. EXHAUSTION — the pullback off that peak was real selling (sell SOL
+//      during the pullback >= 0.10 SOL), but the sellers have STOPPED:
+//      sell SOL in the last 10 slots is <= 30% of sell SOL in the 10 slots
+//      before that. Price action alone cannot tell a pause from a dead coin;
+//      the drying-up of sell flow can. This is the ONE original twist:
+//      entry requires the sellers to have quit, not just the price to dip.
+//   3. RECLAIM — price is back +3% above the pullback low, printed on
+//      >= 0.30 SOL of buys from >= 3 distinct buyers in the last 10 slots.
+//      The crowd is buying again AFTER the sellers left, not into them.
+//
+// SIZING (from the funnel evidence of v1 / Fresh-Blood / Washout Dip):
+// adds ALWAYS hurt on dev (0.07-0.77 SOL worse than no-adds twins) and
+// bigger size only amplifies the bleed, so the default is a single 0.03 SOL
+// probe per coin, NO adds, up to 5 main positions at once (all five slots
+// are usable because each probe is tiny). Exits let a caught runner run: no
+// fixed take-profit, a ratchet trailing stop that tightens with the multiple
+// (20% -> 12% past +100%), an 8% stop, a stall clock, a 3000-slot max hold,
+// and a big-sell cut. A birth-mode breadth tier (0.01 SOL probes on young
+// coins) exists ONLY to keep the 20-mint guardrail honest on the 6h final,
+// where main entries alone project to ~6-14 coins.
+//
+// Every number below lives in DEFAULT_PARAMS so the funnel sweep is a
+// one-line change per variant. No clock, no randomness, no network, no env:
+// every decision is a pure function of the tape.
+
+export interface TapeTrade {
+  slot: number;
+  buy: boolean;
+  sol: number;
+  user: string;
+  price: number;
+}
+
+export interface EntryInput {
+  now: number;
+  created: number | null;
+  createPrice: number;
+  trades: TapeTrade[]; // ascending by slot; pruned to the last ~300 slots by the caller
+  realSol: number; // real SOL reserve of the curve right now
+}
+
+export const DEFAULT_PARAMS = {
+  // --- entry proof 1: the first leg ---
+  minAge: 300, // slots since CreateEvent before a coin may be entered
+  minRealSol: 5, // SOL real reserve floor at entry
+  maxRealSol: 120, // SOL real reserve ceiling at entry
+  minRunupBps: 3000, // peak must be >= +30% above create price
+  maxRunupBps: 60000, // peak must be <= +600% above create price
+  legWindow: 200, // slots over which the peak is measured
+  // --- entry proof 2: pullback + seller exhaustion ---
+  minPullbackBps: 800, // pullback low must be >= 8% below the peak
+  maxPullbackBps: 3000, // ... and <= 30% below the peak (deeper = washout, not our trade)
+  minPullbackSellSol: 0.1, // sell SOL during the pullback: the dip was real selling
+  exhaustWindow: 10, // slots of "recent" sell flow
+  exhaustRatioBps: 3000, // recent sells <= 30% of the prior window's sells
+  minPriorSellSol: 0.05, // prior-window sells must be at least this to judge exhaustion
+  maxRecentSellSol: 0.02, // ... unless recent sells are already this tiny (quiet tape)
+  // --- entry proof 3: reclaim on fresh inflow ---
+  reclaimBps: 300, // last price must be >= +3% above the pullback low
+  inflowWindow: 10, // slots of the reclaim inflow
+  inflowSol: 0.3, // SOL of buys inside the inflow window
+  inflowBuyers: 3, // distinct buyers behind that inflow
+  // --- sizing: one small probe, no adds by default ---
+  probeSol: 0.03, // single probe per coin (no adds: adds always hurt on dev)
+  addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
+  addSizesSol: [] as number[],
+  maxPerCoinSol: 0.03, // probe only, unless a variant enables adds
+  addFlowSol: 0.1, // net SOL over the last 20 slots required for an add (variant use)
+  maxMain: 5, // up to 5 convicted second-leg riders at once
+  maxExposureSol: 9, // SOL at cost across all positions at once
+  buySlipBps: 1500, // slippage on buys; sells always go out at 10000
+  minBuySol: 0.02, // smallest buy worth the tx fee
+  // --- exits: let the runner run, cut the loser fast ---
+  stopLoss: 0.08, // exit when close value falls 8% under cost
+  takeProfit: 3.0, // bank the win at +300% (inert unless a runner really runs)
+  trail: 0.2, // trailing stop: exit 20% under the peak close value
+  trailTight: 0.12, // ... tightening to 12% once the position is past +100%
+  trailTightArm: 1.0, // multiple at which the tight trail arms
+  trailArm: 0.1, // trailing stop arms once value reaches cost * 1.10
+  stallSlots: 600, // exit when no new high for this many slots
+  maxHold: 3000, // slots a position may live at most
+  dumpReserveBps: 2500, // exit on a single sell over 25% of the real reserve
+  cooldown: 150, // slots to wait after an exit before the same coin may re-enter
+  maxEntries: 2, // most entries per coin over the run
+  // --- breadth tier: birth-mode probes, guardrail only ---
+  targetCoins: 25, // round-tripped coins the pace aims for
+  targetFills: 200, // fills the pace aims for
+  paceSecs: 21600, // 6h final window: the pace is measured against the final length
+  probeSleeveSol: 0.01, // breadth-sleeve probe size
+  maxProbes: 2, // breadth-sleeve probes open at once
+  sleeveAfterSecs: 8000, // sleeve only arms this far into the window
+  sleeveMaxAge: 300, // breadth probes only on young coins
+  sleeveMinRealSol: 0.5, // ... with at least this much real SOL
+};
+
+export type Params = typeof DEFAULT_PARAMS;
+
+/** Net SOL (buys minus sells) over the last `w` slots. */
+export function flowOver(trades: TapeTrade[], now: number, w: number): number {
+  let net = 0;
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const tr = trades[i]!;
+    if (tr.slot <= now - w) break;
+    net += tr.buy ? tr.sol : -tr.sol;
+  }
+  return net;
+}
+
+/** Sell SOL over the last `w` slots. */
+export function sellOver(trades: TapeTrade[], now: number, w: number): number {
+  let sold = 0;
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const tr = trades[i]!;
+    if (tr.slot <= now - w) break;
+    if (!tr.buy) sold += tr.sol;
+  }
+  return sold;
+}
+
+/** Highest recorded price over the last `w` slots, and the slot it printed on. */
+export function peakOver(trades: TapeTrade[], now: number, w: number): { price: number; slot: number } {
+  let price = 0;
+  let slot = -1;
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const tr = trades[i]!;
+    if (tr.slot <= now - w) break;
+    if (tr.price > price) {
+      price = tr.price;
+      slot = tr.slot;
+    }
+  }
+  return { price, slot };
+}
+
+/**
+ * Second-leg entry signal at slot `now`.
+ * LEG (run-up + peak) -> PULLBACK (shallow, real selling) -> EXHAUSTION
+ * (sellers stopped) -> RECLAIM (price back off the low on fresh inflow).
+ */
+export function entrySignal(input: EntryInput, P: Params): boolean {
+  const { now, created, createPrice, trades, realSol } = input;
+  if (realSol < P.minRealSol || realSol > P.maxRealSol) return false;
+  if (created === null || now - created < P.minAge) return false;
+  if (createPrice <= 0 || trades.length === 0) return false;
+
+  // Proof 1 — the first leg: a peak inside the leg window, +30%..+600% over create.
+  const peak = peakOver(trades, now, P.legWindow);
+  if (peak.price <= 0 || peak.slot < 0) return false;
+  if (peak.price < createPrice * (1 + P.minRunupBps / 10000)) return false;
+  if (peak.price > createPrice * (1 + P.maxRunupBps / 10000)) return false;
+
+  // The pullback low: lowest price printed since the peak.
+  let low = Number.POSITIVE_INFINITY;
+  let pullbackSell = 0;
+  let lastPrice = 0;
+  for (const tr of trades) {
+    if (tr.slot < peak.slot) continue;
+    lastPrice = tr.price;
+    if (tr.price < low) low = tr.price;
+    if (!tr.buy) pullbackSell += tr.sol;
+  }
+  if (low === Number.POSITIVE_INFINITY) return false;
+  // Proof 2a — the pullback is shallow (8%..30% off the peak), not a washout.
+  if (low > peak.price * (1 - P.minPullbackBps / 10000)) return false;
+  if (low < peak.price * (1 - P.maxPullbackBps / 10000)) return false;
+  // Proof 2b — the pullback was real selling, not drift.
+  if (pullbackSell < P.minPullbackSellSol) return false;
+  // Proof 2c — THE TWIST: the sellers have stopped. Recent sell flow is a
+  // small fraction of the sell flow just before it (or already negligible).
+  const recentSell = sellOver(trades, now, P.exhaustWindow);
+  const priorSell = sellOver(trades, now - P.exhaustWindow, P.exhaustWindow);
+  const exhausted =
+    priorSell >= P.minPriorSellSol
+      ? recentSell * 10000 <= priorSell * P.exhaustRatioBps
+      : recentSell <= P.maxRecentSellSol;
+  if (!exhausted) return false;
+  // Proof 3a — the reclaim: price is back +3% above the pullback low.
+  if (lastPrice < low * (1 + P.reclaimBps / 10000)) return false;
+  // Proof 3b — fresh inflow: buys from several distinct wallets, after the sellers left.
+  let inflowSol = 0;
+  const inflowBuyers = new Set<string>();
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const tr = trades[i]!;
+    if (tr.slot <= now - P.inflowWindow) break;
+    if (tr.buy) {
+      inflowSol += tr.sol;
+      inflowBuyers.add(tr.user);
+    }
+  }
+  if (inflowSol < P.inflowSol) return false;
+  if (inflowBuyers.size < P.inflowBuyers) return false;
+  return true;
+}
+
+/** Ratchet trailing-stop percentage for a position at `multiple` of cost. */
+export function trailPct(multiple: number, P: Params): number {
+  return multiple >= 1 + P.trailTightArm ? P.trailTight : P.trail;
+}
