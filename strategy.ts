@@ -186,7 +186,7 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
   if (created === null || now - created < P.minAge) return reject('age');
   if (createPrice <= 0 || trades.length === 0) return reject('noTape');
 
-  // Proof 1 — the first leg: a peak inside the leg window, +30%..+600% over create.
+  // Proof 1 — the first leg: a peak inside the leg window, +50%..+2000% over create.
   const peak = peakOver(trades, now, P.legWindow, P.peakExclude);
   if (peak.price <= 0 || peak.slot < 0) return reject('noPeak');
   if (peak.price < createPrice * (1 + P.minRunupBps / 10000)) return reject('runupLow');
@@ -203,7 +203,7 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
     if (!tr.buy) pullbackSell += tr.sol;
   }
   if (low === Number.POSITIVE_INFINITY) return reject('noLow');
-  // Proof 2a — the pullback is shallow (8%..30% off the peak), not a washout.
+  // Proof 2a — the pullback is shallow (12%..30% off the peak), not a washout.
   if (low > peak.price * (1 - P.minPullbackBps / 10000)) return reject('pullbackShallow');
   if (low < peak.price * (1 - P.maxPullbackBps / 10000)) return reject('pullbackDeep');
   // Proof 2b — the pullback was real selling, not drift.

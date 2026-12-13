@@ -16,7 +16,7 @@ Buy nothing on the first wave and nothing at the washout low. Wait for the secon
 
 One 0.01 SOL lottery-ticket probe per coin, no adds, up to 5 positions. Exits: 5% stop, ratchet trailing stop (12% → 8% past +100%), +300% take-profit, 300-slot stall clock, 3000-slot max hold, big-sell cut. A birth-mode breadth tier (0.01 SOL probes on young coins, pace-limited to 60 fills) keeps the 20-mint guardrail honest.
 
-See [FUNNEL.md](FUNNEL.md) for the full funnel, the 13-variant sweep, and the honest caveats.
+See [FUNNEL.md](FUNNEL.md) for the full funnel, the 14-variant sweep, and the honest caveats.
 
 ## Dev backtest (official grade-local, --driver process, Node 22)
 
