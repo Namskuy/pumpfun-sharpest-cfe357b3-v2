@@ -76,6 +76,8 @@ export const DEFAULT_PARAMS = {
   reclaimBps: 300, // last price must be >= +3% above the pullback low
   breakoutBps: 100, // if > 0: instead of the low reclaim, require price to break
   // ABOVE the prior peak by this much (second-leg breakout: the leg resumes)
+  confirmSlots: 5, // breakout must HOLD: min price over the last this many
+  // slots stays at or above the peak (filters one-print fake-outs)
   inflowWindow: 10, // slots of the reclaim inflow
   inflowSol: 0.8, // SOL of buys inside the inflow window
   inflowBuyers: 5, // distinct buyers behind that inflow
@@ -210,9 +212,18 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
       : recentSell <= P.maxRecentSellSol;
   if (!exhausted) return reject('notExhausted');
   // Proof 3a — the reclaim: price is back +3% above the pullback low, OR
-  // (breakout mode) the second leg breaks ABOVE the prior peak.
+  // (breakout mode) the second leg breaks ABOVE the prior peak and HOLDS there.
   if (P.breakoutBps > 0) {
     if (lastPrice < peak.price * (1 + P.breakoutBps / 10000)) return reject('noBreakout');
+    if (P.confirmSlots > 0) {
+      let holdLow = Number.POSITIVE_INFINITY;
+      for (let i = trades.length - 1; i >= 0; i--) {
+        const tr = trades[i]!;
+        if (tr.slot <= now - P.confirmSlots) break;
+        if (tr.price < holdLow) holdLow = tr.price;
+      }
+      if (holdLow < peak.price) return reject('noHold');
+    }
   } else if (lastPrice < low * (1 + P.reclaimBps / 10000)) {
     return reject('noReclaim');
   }
