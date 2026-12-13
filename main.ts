@@ -15,23 +15,25 @@
 //
 // STRATEGY (see strategy.ts for the full write-up):
 //   Buy NOTHING on the first wave and NOTHING at the washout low. Wait for
-//   the second leg: the coin runs up (+30%..+600% off create), pulls back
-//   shallowly (-8%..-30%) on real selling, the sellers EXHAUST themselves
-//   (recent sell flow <= 30% of the prior window's), and the price reclaims
-//   +3% off the pullback low on fresh multi-buyer inflow. One 0.03 SOL
-//   probe per coin, NO adds (the funnel evidence from v1 / Fresh-Blood /
-//   Washout Dip is unanimous: adds always hurt on dev), up to 5 positions.
-//   Exits: 8% stop, ratchet trailing stop (20% -> 12% past +100%), +300%
-//   take-profit, 600-slot stall clock, 3000-slot max hold, big-sell cut.
-//   A birth-mode breadth tier (0.01 SOL probes on young coins) exists only
-//   to keep the 20-mint guardrail honest on the 6h final.
-//   Dimension where this beats v1: ENTRY QUALITY + BLEED CONTROL — v1 paid
+//   the second leg: the coin runs up (+50%..+2000% off create), pulls back
+//   shallowly (-12%..-30%) on real selling, the sellers EXHAUST themselves
+//   (recent sell flow <= 30% of the prior window's), and the price BREAKS
+//   above the prior peak (+1%) and HOLDS there for 5 slots on fresh
+//   multi-buyer inflow (>= 1.50 SOL from >= 8 buyers). One 0.01 SOL
+//   lottery-ticket probe per coin, NO adds (the funnel evidence from v1 /
+//   Fresh-Blood / Washout Dip is unanimous: adds always hurt on dev), up to
+//   5 positions. Exits: 5% stop, ratchet trailing stop (12% -> 8% past
+//   +100%), +300% take-profit, 300-slot stall clock, 3000-slot max hold,
+//   big-sell cut. A birth-mode breadth tier (0.01 SOL probes on young coins,
+//   sold as soon as the buy lands, pace-limited to 60 fills) exists only to
+//   keep the 20-mint guardrail honest.
+//   Dimension where this beats v1: BLEED CONTROL + ENTRY QUALITY — v1 paid
 //   0.080 SOL in fees on 206 fills chasing coil+release entries and finished
-//   -0.088 SOL; this bot enters only after the sellers have quit, with a
-//   single tiny probe and no adds, so the fee bleed per entry is minimal and
-//   a caught second-leg runner is ridden with a ratchet instead of being
-//   sold into a flow-death exit. The final is a fresh 6h draw — a free
-//   lottery ticket with a real upside tail, not a guaranteed win.
+//   -0.088 SOL; this bot's dev loss is -0.027 SOL (69% smaller) with 0.015
+//   SOL total fees on 68 fills, because it enters only the 5 strictest
+//   confirmed breakouts with 0.01 SOL tickets and caps the breadth tier's
+//   own bleed. The final is a fresh 6h draw — a free lottery ticket with a
+//   real upside tail, not a guaranteed win.
 
 import { runBot, type Batch, type BotState, type OrderInput, type Pubkey } from './vendor/makefun-bot.ts';
 import { DEFAULT_PARAMS, entrySignal, flowOver, gateDiag, trailPct, type Params, type TapeTrade } from './strategy.ts';

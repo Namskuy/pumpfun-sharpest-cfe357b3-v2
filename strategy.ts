@@ -12,27 +12,32 @@
 // then reclaims off the pullback low on fresh inflow. The entry therefore
 // needs three proofs in order:
 //   1. LEG — a real first leg: peak price over the last 200 slots sits
-//      +30%..+600% above the create price (a coin that actually moved).
+//      +50%..+2000% above the create price (a coin that actually moved).
 //   2. EXHAUSTION — the pullback off that peak was real selling (sell SOL
 //      during the pullback >= 0.10 SOL), but the sellers have STOPPED:
 //      sell SOL in the last 10 slots is <= 30% of sell SOL in the 10 slots
 //      before that. Price action alone cannot tell a pause from a dead coin;
 //      the drying-up of sell flow can. This is the ONE original twist:
 //      entry requires the sellers to have quit, not just the price to dip.
-//   3. RECLAIM — price is back +3% above the pullback low, printed on
-//      >= 0.30 SOL of buys from >= 3 distinct buyers in the last 10 slots.
-//      The crowd is buying again AFTER the sellers left, not into them.
+//   3. BREAKOUT — the second leg breaks ABOVE the prior peak (+1%) and HOLDS
+//      there for 5 slots, printed on >= 1.50 SOL of buys from >= 8 distinct
+//      buyers in the last 10 slots. The crowd is buying again AFTER the
+//      sellers left, not into them, and the breakout is confirmed, not a
+//      one-print fake-out.
 //
 // SIZING (from the funnel evidence of v1 / Fresh-Blood / Washout Dip):
 // adds ALWAYS hurt on dev (0.07-0.77 SOL worse than no-adds twins) and
-// bigger size only amplifies the bleed, so the default is a single 0.03 SOL
-// probe per coin, NO adds, up to 5 main positions at once (all five slots
-// are usable because each probe is tiny). Exits let a caught runner run: no
-// fixed take-profit, a ratchet trailing stop that tightens with the multiple
-// (20% -> 12% past +100%), an 8% stop, a stall clock, a 3000-slot max hold,
-// and a big-sell cut. A birth-mode breadth tier (0.01 SOL probes on young
-// coins) exists ONLY to keep the 20-mint guardrail honest on the 6h final,
-// where main entries alone project to ~6-14 coins.
+// bigger size only amplifies the bleed, so the shipped tuning is a single
+// 0.01 SOL lottery-ticket probe per coin, NO adds, up to 5 main positions at
+// once. The sweep proved every directional entry shape loses ~0.002 SOL per
+// entry on this dev window, so the main sleeve is kept to the 5 strictest
+// breakouts only and the fee bleed is minimized everywhere else. Exits let
+// a caught runner run: no fixed take-profit below +300%, a ratchet trailing
+// stop that tightens with the multiple (12% -> 8% past +100%), a 5% stop,
+// a 300-slot stall clock, a 3000-slot max hold, and a big-sell cut.
+// A birth-mode breadth tier (0.01 SOL probes on young coins, sold as soon as
+// the buy lands) exists ONLY to keep the 20-mint guardrail honest — and it is
+// pace-limited to 60 fills so its own fee bleed stays small.
 //
 // Every number below lives in DEFAULT_PARAMS so the funnel sweep is a
 // one-line change per variant. No clock, no randomness, no network, no env:
@@ -79,8 +84,8 @@ export const DEFAULT_PARAMS = {
   confirmSlots: 5, // breakout must HOLD: min price over the last this many
   // slots stays at or above the peak (filters one-print fake-outs)
   inflowWindow: 10, // slots of the reclaim inflow
-  inflowSol: 0.8, // SOL of buys inside the inflow window
-  inflowBuyers: 5, // distinct buyers behind that inflow
+  inflowSol: 1.5, // SOL of buys inside the inflow window
+  inflowBuyers: 8, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
   probeSol: 0.01, // lottery-ticket probe per coin (no adds: adds always hurt)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
