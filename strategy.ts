@@ -112,6 +112,9 @@ export const DEFAULT_PARAMS = {
 
 export type Params = typeof DEFAULT_PARAMS;
 
+/** Diagnostic counters: how many coins were rejected at each entry gate. */
+export const gateDiag: Record<string, number> = {};
+
 /** Net SOL (buys minus sells) over the last `w` slots. */
 export function flowOver(trades: TapeTrade[], now: number, w: number): number {
   let net = 0;
@@ -156,15 +159,19 @@ export function peakOver(trades: TapeTrade[], now: number, w: number): { price: 
  */
 export function entrySignal(input: EntryInput, P: Params): boolean {
   const { now, created, createPrice, trades, realSol } = input;
-  if (realSol < P.minRealSol || realSol > P.maxRealSol) return false;
-  if (created === null || now - created < P.minAge) return false;
-  if (createPrice <= 0 || trades.length === 0) return false;
+  const reject = (gate: string): false => {
+    gateDiag[gate] = (gateDiag[gate] ?? 0) + 1;
+    return false;
+  };
+  if (realSol < P.minRealSol || realSol > P.maxRealSol) return reject('realSol');
+  if (created === null || now - created < P.minAge) return reject('age');
+  if (createPrice <= 0 || trades.length === 0) return reject('noTape');
 
   // Proof 1 — the first leg: a peak inside the leg window, +30%..+600% over create.
   const peak = peakOver(trades, now, P.legWindow);
-  if (peak.price <= 0 || peak.slot < 0) return false;
-  if (peak.price < createPrice * (1 + P.minRunupBps / 10000)) return false;
-  if (peak.price > createPrice * (1 + P.maxRunupBps / 10000)) return false;
+  if (peak.price <= 0 || peak.slot < 0) return reject('noPeak');
+  if (peak.price < createPrice * (1 + P.minRunupBps / 10000)) return reject('runupLow');
+  if (peak.price > createPrice * (1 + P.maxRunupBps / 10000)) return reject('runupHigh');
 
   // The pullback low: lowest price printed since the peak.
   let low = Number.POSITIVE_INFINITY;
@@ -176,12 +183,12 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
     if (tr.price < low) low = tr.price;
     if (!tr.buy) pullbackSell += tr.sol;
   }
-  if (low === Number.POSITIVE_INFINITY) return false;
+  if (low === Number.POSITIVE_INFINITY) return reject('noLow');
   // Proof 2a — the pullback is shallow (8%..30% off the peak), not a washout.
-  if (low > peak.price * (1 - P.minPullbackBps / 10000)) return false;
-  if (low < peak.price * (1 - P.maxPullbackBps / 10000)) return false;
+  if (low > peak.price * (1 - P.minPullbackBps / 10000)) return reject('pullbackShallow');
+  if (low < peak.price * (1 - P.maxPullbackBps / 10000)) return reject('pullbackDeep');
   // Proof 2b — the pullback was real selling, not drift.
-  if (pullbackSell < P.minPullbackSellSol) return false;
+  if (pullbackSell < P.minPullbackSellSol) return reject('pullbackNoSell');
   // Proof 2c — THE TWIST: the sellers have stopped. Recent sell flow is a
   // small fraction of the sell flow just before it (or already negligible).
   const recentSell = sellOver(trades, now, P.exhaustWindow);
@@ -190,13 +197,13 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
     priorSell >= P.minPriorSellSol
       ? recentSell * 10000 <= priorSell * P.exhaustRatioBps
       : recentSell <= P.maxRecentSellSol;
-  if (!exhausted) return false;
+  if (!exhausted) return reject('notExhausted');
   // Proof 3a — the reclaim: price is back +3% above the pullback low, OR
   // (breakout mode) the second leg breaks ABOVE the prior peak.
   if (P.breakoutBps > 0) {
-    if (lastPrice < peak.price * (1 + P.breakoutBps / 10000)) return false;
+    if (lastPrice < peak.price * (1 + P.breakoutBps / 10000)) return reject('noBreakout');
   } else if (lastPrice < low * (1 + P.reclaimBps / 10000)) {
-    return false;
+    return reject('noReclaim');
   }
   // Proof 3b — fresh inflow: buys from several distinct wallets, after the sellers left.
   let inflowSol = 0;
@@ -209,8 +216,9 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
       inflowBuyers.add(tr.user);
     }
   }
-  if (inflowSol < P.inflowSol) return false;
-  if (inflowBuyers.size < P.inflowBuyers) return false;
+  if (inflowSol < P.inflowSol) return reject('inflowSol');
+  if (inflowBuyers.size < P.inflowBuyers) return reject('inflowBuyers');
+  gateDiag.pass = (gateDiag.pass ?? 0) + 1;
   return true;
 }
 

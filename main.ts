@@ -34,7 +34,7 @@
 //   lottery ticket with a real upside tail, not a guaranteed win.
 
 import { runBot, type Batch, type BotState, type OrderInput, type Pubkey } from './vendor/makefun-bot.ts';
-import { DEFAULT_PARAMS, entrySignal, flowOver, trailPct, type Params, type TapeTrade } from './strategy.ts';
+import { DEFAULT_PARAMS, entrySignal, flowOver, gateDiag, trailPct, type Params, type TapeTrade } from './strategy.ts';
 import { writeFileSync } from 'node:fs';
 
 const LAMPORTS = 1_000_000_000;
@@ -257,7 +257,6 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
     const capSol = Number(state.maxBuyLamports(mint)) / LAMPORTS;
     let amount = Math.min(capSol, want, P.maxExposureSol - exposure);
     if (amount > free - tx) amount = free - tx;
-    if (h === undefined) console.error(`DIAG main-buy rqSol=${rqSol.toFixed(3)} capSol=${capSol.toFixed(4)} want=${want} amount=${amount.toFixed(4)}`);
     if (amount < P.minBuySol) continue;
     const lamports = BigInt(Math.floor(amount * LAMPORTS));
     orders.push({ side: 'buy', mint, quote_lamports: lamports, max_slippage_bps: P.buySlipBps });
@@ -337,6 +336,7 @@ function onDone(state: BotState): void {
       distinct_mints: distinctTraded.size,
       cash_lamports: state.cash.toString(),
       open_positions: state.positions.size,
+      gate_diag: gateDiag,
     };
     writeFileSync(`${out}/summary.json`, `${JSON.stringify(summary)}\n`);
   } catch {
