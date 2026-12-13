@@ -62,6 +62,8 @@ export const DEFAULT_PARAMS = {
   minRunupBps: 5000, // peak must be >= +50% above create price
   maxRunupBps: 200000, // peak must be <= +2000% above create price (runners welcome)
   legWindow: 200, // slots over which the peak is measured
+  peakExclude: 10, // slots excluded from the peak window's recent end, so a
+  // breakout above the peak is achievable (the latest trade is in the tape)
   // --- entry proof 2: pullback + seller exhaustion ---
   minPullbackBps: 1200, // pullback low must be >= 12% below the peak
   maxPullbackBps: 3000, // ... and <= 30% below the peak (deeper = washout, not our trade)
@@ -137,13 +139,22 @@ export function sellOver(trades: TapeTrade[], now: number, w: number): number {
   return sold;
 }
 
-/** Highest recorded price over the last `w` slots, and the slot it printed on. */
-export function peakOver(trades: TapeTrade[], now: number, w: number): { price: number; slot: number } {
+/** Highest recorded price over the `w` slots ending `excludeRecent` slots ago,
+ * and the slot it printed on. The recent end is excluded so a breakout above
+ * this peak is actually achievable (the latest trade is IN the tape). */
+export function peakOver(
+  trades: TapeTrade[],
+  now: number,
+  w: number,
+  excludeRecent = 0,
+): { price: number; slot: number } {
   let price = 0;
   let slot = -1;
+  const end = now - excludeRecent;
   for (let i = trades.length - 1; i >= 0; i--) {
     const tr = trades[i]!;
-    if (tr.slot <= now - w) break;
+    if (tr.slot > end) continue;
+    if (tr.slot <= end - w) break;
     if (tr.price > price) {
       price = tr.price;
       slot = tr.slot;
@@ -168,7 +179,7 @@ export function entrySignal(input: EntryInput, P: Params): boolean {
   if (createPrice <= 0 || trades.length === 0) return reject('noTape');
 
   // Proof 1 — the first leg: a peak inside the leg window, +30%..+600% over create.
-  const peak = peakOver(trades, now, P.legWindow);
+  const peak = peakOver(trades, now, P.legWindow, P.peakExclude);
   if (peak.price <= 0 || peak.slot < 0) return reject('noPeak');
   if (peak.price < createPrice * (1 + P.minRunupBps / 10000)) return reject('runupLow');
   if (peak.price > createPrice * (1 + P.maxRunupBps / 10000)) return reject('runupHigh');
