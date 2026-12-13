@@ -257,6 +257,7 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
     const capSol = Number(state.maxBuyLamports(mint)) / LAMPORTS;
     let amount = Math.min(capSol, want, P.maxExposureSol - exposure);
     if (amount > free - tx) amount = free - tx;
+    if (h === undefined) console.error(`DIAG main-buy rqSol=${rqSol.toFixed(3)} capSol=${capSol.toFixed(4)} want=${want} amount=${amount.toFixed(4)}`);
     if (amount < P.minBuySol) continue;
     const lamports = BigInt(Math.floor(amount * LAMPORTS));
     orders.push({ side: 'buy', mint, quote_lamports: lamports, max_slippage_bps: P.buySlipBps });
