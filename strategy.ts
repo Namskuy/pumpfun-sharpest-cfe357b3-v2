@@ -80,23 +80,23 @@ export const DEFAULT_PARAMS = {
   inflowSol: 0.8, // SOL of buys inside the inflow window
   inflowBuyers: 5, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
-  probeSol: 0.1, // single probe per coin (no adds: adds always hurt on dev)
+  probeSol: 0.03, // single probe per coin (no adds: adds always hurt on dev)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
   addSizesSol: [] as number[],
-  maxPerCoinSol: 0.1, // probe only, unless a variant enables adds
+  maxPerCoinSol: 0.03, // probe only, unless a variant enables adds
   addFlowSol: 0.1, // net SOL over the last 20 slots required for an add (variant use)
   maxMain: 5, // up to 5 convicted second-leg riders at once
   maxExposureSol: 9, // SOL at cost across all positions at once
   buySlipBps: 1500, // slippage on buys; sells always go out at 10000
   minBuySol: 0.02, // smallest buy worth the tx fee
   // --- exits: let the runner run, cut the loser fast ---
-  stopLoss: 0.08, // exit when close value falls 8% under cost
+  stopLoss: 0.05, // exit when close value falls 5% under cost
   takeProfit: 3.0, // bank the win at +300% (inert unless a runner really runs)
-  trail: 0.2, // trailing stop: exit 20% under the peak close value
-  trailTight: 0.12, // ... tightening to 12% once the position is past +100%
+  trail: 0.12, // trailing stop: exit 12% under the peak close value
+  trailTight: 0.08, // ... tightening to 8% once the position is past +100%
   trailTightArm: 1.0, // multiple at which the tight trail arms
   trailArm: 0.1, // trailing stop arms once value reaches cost * 1.10
-  stallSlots: 600, // exit when no new high for this many slots
+  stallSlots: 300, // exit when no new high for this many slots
   maxHold: 3000, // slots a position may live at most
   dumpReserveBps: 2500, // exit on a single sell over 25% of the real reserve
   cooldown: 150, // slots to wait after an exit before the same coin may re-enter
