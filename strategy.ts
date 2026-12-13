@@ -78,10 +78,10 @@ export const DEFAULT_PARAMS = {
   inflowSol: 0.8, // SOL of buys inside the inflow window
   inflowBuyers: 5, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
-  probeSol: 0.03, // single probe per coin (no adds: adds always hurt on dev)
+  probeSol: 0.1, // single probe per coin (no adds: adds always hurt on dev)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
   addSizesSol: [] as number[],
-  maxPerCoinSol: 0.03, // probe only, unless a variant enables adds
+  maxPerCoinSol: 0.1, // probe only, unless a variant enables adds
   addFlowSol: 0.1, // net SOL over the last 20 slots required for an add (variant use)
   maxMain: 5, // up to 5 convicted second-leg riders at once
   maxExposureSol: 9, // SOL at cost across all positions at once
