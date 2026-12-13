@@ -111,6 +111,8 @@ export const DEFAULT_PARAMS = {
   maxProbes: 2, // breadth-sleeve probes open at once
   sleeveAfterSecs: 8000, // sleeve only arms this far into the window
   sleeveMaxAge: 300, // breadth probes only on young coins
+  sleeveMinAge: 30, // ... but not in the very first minute: the opening print
+  // is the top, and fills landing on it are the scalp's main leak
   sleeveMinRealSol: 0.5, // ... with at least this much real SOL
 };
 

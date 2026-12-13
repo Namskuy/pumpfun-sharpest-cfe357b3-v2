@@ -303,6 +303,7 @@ function onBatch(state: BotState, batch: Batch): OrderInput[] {
           if (curve === undefined || curve.complete) continue;
           const t = tapes.get(mint)!;
           if (t.created === null || now - t.created > P.sleeveMaxAge) continue;
+          if (now - t.created < P.sleeveMinAge) continue;
           if (Number(curve.real_quote_reserves) / LAMPORTS < Math.max(minRq * 1.5, P.sleeveMinRealSol)) continue;
           if (free < P.probeSleeveSol + 2 * tx) break;
           orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(P.probeSleeveSol * LAMPORTS)), max_slippage_bps: P.buySlipBps });
