@@ -60,7 +60,7 @@ export const DEFAULT_PARAMS = {
   minRealSol: 5, // SOL real reserve floor at entry
   maxRealSol: 120, // SOL real reserve ceiling at entry
   minRunupBps: 5000, // peak must be >= +50% above create price
-  maxRunupBps: 60000, // peak must be <= +600% above create price
+  maxRunupBps: 200000, // peak must be <= +2000% above create price (runners welcome)
   legWindow: 200, // slots over which the peak is measured
   // --- entry proof 2: pullback + seller exhaustion ---
   minPullbackBps: 1200, // pullback low must be >= 12% below the peak
