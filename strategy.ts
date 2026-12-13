@@ -79,8 +79,8 @@ export const DEFAULT_PARAMS = {
   confirmSlots: 5, // breakout must HOLD: min price over the last this many
   // slots stays at or above the peak (filters one-print fake-outs)
   inflowWindow: 10, // slots of the reclaim inflow
-  inflowSol: 1.5, // SOL of buys inside the inflow window
-  inflowBuyers: 8, // distinct buyers behind that inflow
+  inflowSol: 0.8, // SOL of buys inside the inflow window
+  inflowBuyers: 5, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
   probeSol: 0.01, // lottery-ticket probe per coin (no adds: adds always hurt)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
@@ -111,8 +111,7 @@ export const DEFAULT_PARAMS = {
   maxProbes: 2, // breadth-sleeve probes open at once
   sleeveAfterSecs: 8000, // sleeve only arms this far into the window
   sleeveMaxAge: 300, // breadth probes only on young coins
-  sleeveMinAge: 30, // ... but not in the very first minute: the opening print
-  // is the top, and fills landing on it are the scalp's main leak
+  sleeveMinAge: 0, // variant R tried 30 (skip the opening print) — no gain, reverted
   sleeveMinRealSol: 0.5, // ... with at least this much real SOL
 };
 
