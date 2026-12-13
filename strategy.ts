@@ -56,14 +56,14 @@ export interface EntryInput {
 
 export const DEFAULT_PARAMS = {
   // --- entry proof 1: the first leg ---
-  minAge: 300, // slots since CreateEvent before a coin may be entered
+  minAge: 900, // slots since CreateEvent before a coin may be entered
   minRealSol: 5, // SOL real reserve floor at entry
   maxRealSol: 120, // SOL real reserve ceiling at entry
-  minRunupBps: 3000, // peak must be >= +30% above create price
+  minRunupBps: 5000, // peak must be >= +50% above create price
   maxRunupBps: 60000, // peak must be <= +600% above create price
   legWindow: 200, // slots over which the peak is measured
   // --- entry proof 2: pullback + seller exhaustion ---
-  minPullbackBps: 800, // pullback low must be >= 8% below the peak
+  minPullbackBps: 1200, // pullback low must be >= 12% below the peak
   maxPullbackBps: 3000, // ... and <= 30% below the peak (deeper = washout, not our trade)
   minPullbackSellSol: 0.1, // sell SOL during the pullback: the dip was real selling
   exhaustWindow: 10, // slots of "recent" sell flow
@@ -73,8 +73,8 @@ export const DEFAULT_PARAMS = {
   // --- entry proof 3: reclaim on fresh inflow ---
   reclaimBps: 300, // last price must be >= +3% above the pullback low
   inflowWindow: 10, // slots of the reclaim inflow
-  inflowSol: 0.3, // SOL of buys inside the inflow window
-  inflowBuyers: 3, // distinct buyers behind that inflow
+  inflowSol: 0.8, // SOL of buys inside the inflow window
+  inflowBuyers: 5, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
   probeSol: 0.03, // single probe per coin (no adds: adds always hurt on dev)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
