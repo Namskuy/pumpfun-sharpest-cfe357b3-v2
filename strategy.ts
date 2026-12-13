@@ -82,15 +82,15 @@ export const DEFAULT_PARAMS = {
   inflowSol: 1.5, // SOL of buys inside the inflow window
   inflowBuyers: 8, // distinct buyers behind that inflow
   // --- sizing: one small probe, no adds by default ---
-  probeSol: 0.03, // single probe per coin (no adds: adds always hurt on dev)
+  probeSol: 0.01, // lottery-ticket probe per coin (no adds: adds always hurt)
   addStepsBps: [] as number[], // empty = no adds; sweep variants fill this in
   addSizesSol: [] as number[],
-  maxPerCoinSol: 0.03, // probe only, unless a variant enables adds
+  maxPerCoinSol: 0.01, // probe only, unless a variant enables adds
   addFlowSol: 0.1, // net SOL over the last 20 slots required for an add (variant use)
   maxMain: 5, // up to 5 convicted second-leg riders at once
   maxExposureSol: 9, // SOL at cost across all positions at once
   buySlipBps: 1500, // slippage on buys; sells always go out at 10000
-  minBuySol: 0.02, // smallest buy worth the tx fee
+  minBuySol: 0.01, // smallest buy worth the tx fee (matches the 0.01 probe)
   // --- exits: let the runner run, cut the loser fast ---
   stopLoss: 0.05, // exit when close value falls 5% under cost
   takeProfit: 3.0, // bank the win at +300% (inert unless a runner really runs)
@@ -105,7 +105,7 @@ export const DEFAULT_PARAMS = {
   maxEntries: 2, // most entries per coin over the run
   // --- breadth tier: birth-mode probes, guardrail only ---
   targetCoins: 20, // round-tripped coins the pace aims for (guardrail needs 20)
-  targetFills: 120, // fills the pace aims for (fewer scalps = less fee bleed)
+  targetFills: 80, // fills the pace aims for (fewer scalps = less fee bleed)
   paceSecs: 21600, // 6h final window: the pace is measured against the final length
   probeSleeveSol: 0.01, // breadth-sleeve probe size
   maxProbes: 2, // breadth-sleeve probes open at once
