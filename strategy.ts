@@ -105,7 +105,7 @@ export const DEFAULT_PARAMS = {
   maxEntries: 2, // most entries per coin over the run
   // --- breadth tier: birth-mode probes, guardrail only ---
   targetCoins: 20, // round-tripped coins the pace aims for (guardrail needs 20)
-  targetFills: 80, // fills the pace aims for (fewer scalps = less fee bleed)
+  targetFills: 60, // fills the pace aims for (fewer scalps = less fee bleed)
   paceSecs: 21600, // 6h final window: the pace is measured against the final length
   probeSleeveSol: 0.01, // breadth-sleeve probe size
   maxProbes: 2, // breadth-sleeve probes open at once
